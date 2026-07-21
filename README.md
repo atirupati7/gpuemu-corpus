@@ -16,9 +16,9 @@ research program.
 The corpus is the canonical source for the four gpuemu preprints:
 
 - **P1** — *The Correctness Illusion in LLM-Generated GPU Kernels*. [arXiv:2606.20128](https://arxiv.org/abs/2606.20128).
-- **P2** — *Operator-Aware Mixed-Precision Tolerance Calibration for Tensor Kernels*.
-- **P3** — *Test-Input Generation for Tensor Programs: What Actually Finds Kernel Bugs*.
-- **P4** — *Static PTX Metrics Track Structural Kernel Regressions but Miss Semantic Ones*.
+- **P2** — *Operator-Aware Mixed-Precision Tolerance Calibration for Tensor Kernels*. [arXiv:2607.16228](https://arxiv.org/abs/2607.16228).
+- **P3** — *Test-Input Generation for Tensor Programs: What Actually Finds Kernel Bugs*. [arXiv:2606.27396](https://arxiv.org/abs/2606.27396).
+- **P4** — *Static PTX Metrics Track Structural Kernel Regressions but Miss Semantic Ones*. [arXiv:2607.02541](https://arxiv.org/abs/2607.02541).
 
 ## Install
 
