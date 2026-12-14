@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Validated GPU-kernel correctness corpus for gpuemu (P1–P4 reference + buggy variants)."
 readme = "README.md"
 license = { text = "MIT OR Apache-2.0" }
-authors = [{ name = "Skelf Research", email = "me@dipankar.name" }]
+authors = [{ name = "Skelf Labs", email = "me@dipankar.name" }]
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.24",
@@ -21,9 +21,10 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/sarkar-dipankar/gpuemu-corpus"
+Homepage = "https://github.com/skelf-labs/gpuemu-corpus"
 Documentation = "https://docs.skelfresearch.com/gpuemu"
-Research = "https://github.com/sarkar-dipankar/gpuemu-paper"
+Research = "https://arxiv.org/abs/2606.20128"
+gpuemu = "https://github.com/skelf-labs/gpuemu"
 
 [tool.setuptools.packages.find]
 include = ["gpuemu_corpus*"]
