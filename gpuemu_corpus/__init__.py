@@ -1,8 +1,9 @@
 """gpuemu-corpus — validated 26-op kernel corpus.
 
-The corpus is the same one P1–P4 was measured on: 15 correct controls + 9
-LLM-style buggy variants of real Triton kernels (softmax, gelu, silu, rmsnorm,
-l2norm, leaky_relu, matmul, attention, flash-attention) + 2 sanity controls.
+The corpus is the same one P1–P4 was measured on: 16 correct controls + 10
+LLM-style buggy variants across Triton kernels and numpy baselines (softmax,
+gelu, silu, rmsnorm, l2norm, leaky_relu, relu, sigmoid, tanh, elu, layernorm,
+matmul, attention, flash-attention).
 
 Each op ships:
   - meta.json: name, source ("human:triton" or "llm:..."), benchmark_verdict,
@@ -99,7 +100,7 @@ def write_gpuemu_toml(out: Path) -> Path:
             "",
             "[[ops]]",
             f'name = "{m_obj["name"]}"',
-            f'reference = "{ref_abs}"',
+            f"reference = {json.dumps(str(ref_abs))}",
             f"input_names = [{names}]",
             'execution_mode = "client_side"',
         ]
