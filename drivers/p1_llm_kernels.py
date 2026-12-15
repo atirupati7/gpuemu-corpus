@@ -150,7 +150,7 @@ def main() -> int:
     oracle = args.oracle
     if oracle == "auto":
         try:
-            import gpuemu_py.client  # noqa: F401
+            lib.import_client()
             oracle = "daemon"
         except Exception:
             oracle = "local"

@@ -3,8 +3,8 @@
 Two oracles produce the *same* per-iteration record schema:
 
 * ``daemon`` — the canonical path: the gpuemu daemon generates inputs and
-  validates submitted outputs (gpuemu-py + a running daemon). Used on the GPU
-  image for real runs.
+  validates submitted outputs (``gpuemu`` client, with ``gpuemu_py`` fallback,
+  plus a running daemon). Used on the GPU image for real runs.
 * ``local`` — dependency-light dev path (numpy only): a seeded schema-based
   mini-fuzzer generates inputs, the op's *fp64 reference script* (the very
   script the daemon would run) computes the reference, and we compare with the
@@ -217,6 +217,25 @@ def find_daemon_binary() -> Optional[str]:
     return str(max(candidates, key=lambda p: p.stat().st_mtime))
 
 
+def import_client():
+    """Import gpuemu's Python Client, preferring ``gpuemu`` and falling back to ``gpuemu_py.client``."""
+    try:
+        from gpuemu import Client
+
+        return Client
+    except ImportError as primary_err:
+        try:
+            from gpuemu_py.client import Client
+
+            return Client
+        except ImportError as fallback_err:
+            raise ImportError(
+                "Could not import gpuemu Client from 'gpuemu' or 'gpuemu_py.client'. "
+                "Install the client package (for example `pip install -e ../gpuemu/gpuemu-py` "
+                "or `pip install gpuemu`)."
+            ) from (fallback_err or primary_err)
+
+
 class DaemonManager:
     """Run a fresh, isolated gpuemu daemon for the duration of a `with` block.
 
@@ -248,11 +267,11 @@ class DaemonManager:
         return self
 
     def client(self):
-        from gpuemu_py.client import Client
+        Client = import_client()
         return Client(socket_path=self.socket_path, timeout_ms=60000)
 
     def _wait_ready(self, timeout: float = 20.0) -> None:
-        from gpuemu_py.client import Client
+        Client = import_client()
         deadline = time.time() + timeout
         last = None
         while time.time() < deadline:

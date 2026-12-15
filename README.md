@@ -97,20 +97,19 @@ from gpuemu_corpus import write_gpuemu_toml
 write_gpuemu_toml(Path("gpuemu_corpus/data/gpuemu.toml"))
 ```
 
-Then point the driver at a `gpuemu-daemon` binary built from
+Install the Python client (`pip install -e ../gpuemu/gpuemu-py` or the
+published `gpuemu` package; `gpuemu_py` is kept as a fallback) and point the
+driver at a `gpuemu-daemon` binary built from
 [skelf-labs/gpuemu](https://github.com/skelf-labs/gpuemu)
 (`cargo build --release -p gpuemu-daemon`), either through `GPUEMU_DAEMON` or
 by keeping a `gpuemu` checkout next to this one:
 
 ```bash
+pip install -e ../gpuemu/gpuemu-py
 GPUEMU_DAEMON=/path/to/gpuemu/target/release/gpuemu-daemon \
 python3 drivers/p1_llm_kernels.py --run-id my-p1-daemon --out data/my-p1-daemon \
     --corpus gpuemu_corpus/data --oracle daemon --iters 8
 ```
-
-The daemon path imports the Python client as `gpuemu_py`, the module name
-used for the paper runs. The current gpuemu Python package installs as
-`gpuemu`, so this path does not yet work with it out of the box.
 
 `drivers/p3_strategies.py` and `drivers/p4_artifacts.py` take the same
 `--run-id`, `--out` and `--kernels` arguments; P4 needs a CUDA GPU.
