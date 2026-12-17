@@ -21,10 +21,9 @@ Public surface:
     the gpuemu.toml next to the daemon's config and returns its path. The
     daemon must be restarted to pick up the new config.
 
-The corpus data lives under ``gpuemu_corpus/data/``. In a source checkout, this
-directory is a symlink to ``../gpuemu-paper/corpus/`` so the canonical
-research source stays the single source of truth. In a built wheel, the data
-is vendored at release time via ``scripts/vendor_corpus.py``.
+The corpus data lives under ``gpuemu_corpus/data/`` and is committed to this
+repository. Maintainers refresh it from their research checkout with
+``scripts/vendor_corpus.py``.
 """
 
 from __future__ import annotations
@@ -44,8 +43,8 @@ def corpus_dir() -> Path:
     if not _DATA.exists():
         raise RuntimeError(
             "gpuemu_corpus data directory missing — the wheel was built without "
-            "vendoring. Run `scripts/vendor_corpus.py` against a gpuemu-paper "
-            "checkout to populate it, or install from a release wheel."
+            "vendoring. Install from a clone of skelf-labs/gpuemu-corpus, or run "
+            "`scripts/vendor_corpus.py --source <research checkout>`."
         )
     return _DATA
 

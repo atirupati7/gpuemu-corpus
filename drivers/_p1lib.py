@@ -205,7 +205,8 @@ def find_daemon_binary() -> Optional[str]:
     env = os.environ.get("GPUEMU_DAEMON")
     if env and Path(env).exists():
         return env
-    # sibling gpuemu repo: gpuemu-paper/drivers/_p1lib.py -> .../Code/gpuemu
+    # a gpuemu checkout next to this repo: <dir>/gpuemu-corpus/drivers/_p1lib.py
+    # -> <dir>/gpuemu
     code_dir = Path(__file__).resolve().parents[2]
     candidates = []
     for base in (code_dir / "gpuemu", Path.cwd()):
