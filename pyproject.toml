@@ -20,6 +20,19 @@ classifiers = [
     "Topic :: Scientific/Engineering",
 ]
 
+[project.optional-dependencies]
+# CPU-only test suite.
+dev = [
+    "pytest>=8",
+    "tomli>=2; python_version < '3.11'",
+]
+# `drivers/p1_llm_kernels.py --oracle ptx`: Triton compiles the corpus
+# kernels to PTX on the CPU. Pinned to the version the committed CPU receipts
+# were made with (results/cpu-ptx/). Triton 3.9 needs Python 3.11+.
+ptx = [
+    "triton==3.9.0; sys_platform == 'linux' and python_version >= '3.11'",
+]
+
 [project.urls]
 Homepage = "https://github.com/skelf-labs/gpuemu-corpus"
 Documentation = "https://docs.skelfresearch.com/gpuemu"
