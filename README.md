@@ -1,10 +1,27 @@
 # gpuemu-corpus
 
-A 26-op kernel-correctness corpus, the experiment drivers that exercise it,
-and the analysis scripts that produce every table and figure in the gpuemu
-research program. It is the companion dataset to
+Test any GPU-kernel correctness check against 10 seeded LLM-style kernel bugs and 16
+correct controls, and regenerate the tables behind the four gpuemu papers.
+
+It holds a 26-op kernel corpus, the experiment drivers that exercise it, the analysis
+scripts, and the receipts for the published numbers. It is the companion dataset to
 [gpuemu](https://github.com/skelf-labs/gpuemu), a public release from
 [Skelf Labs](https://github.com/skelf-labs).
+
+## Headline result
+
+The one-shape `allclose` check that kernel benchmarks use passes **all 10 buggy kernels**.
+gpuemu's seeded fp64 oracle flags **10/10 bugs and 0/16 controls on each of 5 GPU
+classes** (RTX 3060, A10, L40S, A100 SXM4, H100 NVL).
+Receipt: [`results/paper/p1_cross_gpu_verdicts.csv`](results/paper/p1_cross_gpu_verdicts.csv)
+(transcribed from P1, [arXiv:2606.20128](https://arxiv.org/abs/2606.20128), Fig. 2). The raw
+GPU run files are not public, so this number cannot be re-run from here.
+
+**What a CPU reproduces:** 4 of the 10 bugs and 10 of the 16 controls run without a GPU.
+All 4 bugs are flagged and none of the 10 controls is:
+[`results/cpu-local/`](results/cpu-local), [`results/cpu-ptx/`](results/cpu-ptx). CI re-runs
+both on every push and fails if a verdict or count changes. Every number here has a row in
+[CLAIMS.md](CLAIMS.md); [`results/README.md`](results/README.md) explains each file.
 
 ## What the corpus is
 
@@ -21,9 +38,9 @@ tells gpuemu's fuzzer which shapes to generate. The full list is under
 How it maps to the four papers:
 
 - **P1** fuzzes every op and contrasts gpuemu's verdict with the benchmark
-  verdict (`drivers/p1_llm_kernels.py`, `analysis/p1_table.py`). The gpuemu
-  README reports 9/9 bugs caught on a 24-op single-GPU corpus and 10/10 on
-  this 26-op cross-GPU corpus, with no false positives on controls.
+  verdict (`drivers/p1_llm_kernels.py`, `analysis/p1_table.py`): 9/9 bugs and 0/15
+  controls flagged on the 24-op single-GPU run, 10/10 and 0/16 on this 26-op corpus
+  on each of 5 GPUs.
 - **P2** calibrates per-op tolerances from the controls' passing cases and
   scores them on the buggy variants (`analysis/p2_calibrate.py`).
 - **P3** runs seven input-generation strategies over the corpus
@@ -33,12 +50,17 @@ How it maps to the four papers:
 
 ## Contents
 
-| Directory | What it holds |
+| Path | What it holds |
 |---|---|
-| `gpuemu_corpus/` | Python package: 16 correct controls + 10 LLM-style buggy variants. Each op has `meta.json` and `kernel.py`; one `ref_fp64.py` per op family. |
-| `drivers/` | Experiment drivers cited in the papers' §Method sections: `p1_llm_kernels.py`, `p3_strategies.py`, `p4_artifacts.py`. |
-| `analysis/` | Per-paper table and figure generators: `p1_table.py`, `p2_calibrate.py`, `p3_strategy_table.py`, `p4_correlation.py`, `make_figures.py`. |
-| `scripts/` | `replay_from_b2.py` (fetch a stored run and re-run analysis), `run_p4_cross_gpu.py` (orchestrate the five-GPU sweep), `vendor_corpus.py` (build the package from a checkout). |
+| `gpuemu_corpus/` | Python package: 16 correct controls + 10 LLM-style buggy variants under `data/`. Each op has `meta.json` and `kernel.py`; one `ref_fp64.py` per op family. |
+| `drivers/` | Experiment drivers cited in the papers' §Method sections: `p1_llm_kernels.py`, `p3_strategies.py`, `p4_artifacts.py`, plus `smoke.py`; `_ptx.py` is the CPU PTX oracle. |
+| `analysis/` | Per-paper table and figure generators: `p1_table.py`, `p2_calibrate.py`, `p3_strategy_table.py`, `p4_correlation.py`, `make_figures.py`, `summarize.py`. |
+| `results/` | Receipts: `paper/` (tables transcribed from the preprints), `cpu-local/` and `cpu-ptx/` (CPU re-runs with `run.json`). |
+| `scripts/` | `check_receipts.py` (compare a fresh run with a receipt), `replay_from_b2.py` and `run_p4_cross_gpu.py` (need the private harness, see below), `vendor_corpus.py` (maintainers only). |
+| `tests/` | Corpus shape, local-oracle run, receipt consistency, and the contract check. |
+| `docs/CONTRACT.md` | Driver flags and defaults, environment variables, exit codes, output schemas, `meta.json` fields. |
+| `pyproject.toml`, `uv.lock` | Package metadata and locked dependencies (extras `dev`, `ptx`). |
+| `CLAIMS.md`, `CITATION.cff`, `SECURITY.md` | Claim ledger, citation, vulnerability reporting. |
 
 The corpus is the canonical source for the four gpuemu preprints:
 
@@ -75,7 +97,9 @@ Clone the repo and install it (see [Install](#install)). The drivers write
 a numpy mini-fuzzer plus each op's fp64 reference, compared with the op's
 tolerances, which mirrors gpuemu's validator. The Triton kernels need a CUDA
 GPU with PyTorch and Triton; on a CPU-only machine, restrict the run to the
-numpy ops, or the Triton kernels report `exception`.
+numpy ops, or the Triton kernels report `exception`. To run the fp32 elementwise
+Triton kernels on a CPU, use `--oracle ptx` (commands in
+[`results/README.md`](results/README.md#commands)).
 
 ```bash
 python3 drivers/p1_llm_kernels.py --run-id my-p1 --out data/my-p1 \
@@ -114,16 +138,45 @@ python3 drivers/p1_llm_kernels.py --run-id my-p1-daemon --out data/my-p1-daemon 
 `drivers/p3_strategies.py` and `drivers/p4_artifacts.py` take the same
 `--run-id`, `--out` and `--kernels` arguments; P4 needs a CUDA GPU.
 
-## About the paper runs
+## Development and held-out items
 
-The run records cited in the papers (run ids such as
-`run-20260611-080050-a70b33` for P1) live in a private Backblaze B2 bucket.
-The papers' raw run artefacts are not yet public. `scripts/replay_from_b2.py`,
-`scripts/run_p4_cross_gpu.py` and `analysis/make_figures.py` are included so
-the method is visible, but they need the papers' private harness
-(`gpuemu_lab`) and B2 credentials, so they do not run from this repository on
-its own. `scripts/vendor_corpus.py` is the maintainers' tool for refreshing
-the vendored data from the research source.
+**Nothing was held out.** All 26 ops (16 controls, 10 bugs) were used while building
+gpuemu, choosing its defaults and writing all four papers, so every number in
+[`results/paper/`](results/paper) is in-sample.
+
+- The 10 bugs were seeded by the authors to imitate documented LLM transcription errors
+  (P1 §6). `source: llm:demo*` in `meta.json` means LLM-style, not LLM-generated.
+- P2 fits its tolerances on control cases and scores recall on the buggy variants of the
+  same ops, from the same run. The 1.5× margin was fixed before scoring, but there is no
+  held-out split (P2 names leave-one-run-out validation as future work).
+- P3's strategies and P4's static gate were also designed and scored on these 26 ops.
+- The CPU receipts are re-runs of fixed code with seed 0, not held-out evaluations.
+
+A sealed test set would be kernels collected after the calibration date, or written by a
+model not used during development, that no selection or calibration code may read. None
+exists yet.
+
+## What doesn't work yet
+
+- **The paper's raw run files are not public.** They are in a private Backblaze B2 bucket
+  (P4 Table 5 names it). `results/paper/` is transcribed from the PDFs, so it can be
+  checked against them but not re-run. P1's cross-GPU run ids are not given in full.
+- **The paper scripts need a private harness.** `scripts/replay_from_b2.py`,
+  `scripts/run_p4_cross_gpu.py` and `analysis/make_figures.py` are here so the method is
+  visible, but they need the papers' private harness and B2 credentials.
+- **A CPU covers 4 of the 10 bugs and 10 of the 16 controls.** The other 12 Triton ops use
+  shared memory, barriers, warp shuffles or `bfe`, which gpuemu's PTX interpreter cannot
+  run yet, so they need a CUDA GPU. `--oracle ptx` is fp32 only.
+- **P3 needs a gpuemu daemon** and **P4 needs a CUDA GPU** (PTX/SASS capture and CUDA-event
+  timing).
+- **CPU numbers are not the paper's numbers.** The local mini-fuzzer draws different inputs
+  from gpuemu's Rust fuzzer, so compare verdicts, not counts (for example
+  `softmax_llm_buggy` fails 10/30 in P1 Table 2 and 7/30 in `results/cpu-local`).
+- **A run id was wrong here.** This README used to cite `run-20260611-080050-a70b33` for
+  P1. The P1 preprint cites `run-20260611-095210-889b18` for the single-GPU run;
+  `a70b33` cannot be checked from public files.
+- **Nothing is held out** (see above).
+- **Two ops have no `notes`**, and the 4 numpy ops have no `requires_gpu` field.
 
 ## Corpus details
 
