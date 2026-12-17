@@ -17,7 +17,7 @@ The buggy-to-correct map is hard-coded by naming convention for now (the
 corpus is small); future versions can read a `calibrate_against` field
 from each kernel's meta.json.
 
-Usage: python3 analysis/p2_calibrate.py [--data-dir ../data] [--corpus ../corpus]
+Usage: python3 analysis/p2_calibrate.py [--data-dir ../data] [--corpus gpuemu_corpus/data]
 """
 
 from __future__ import annotations
@@ -86,7 +86,10 @@ def _corpus_tols(corpus: Path) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data-dir", default=str(Path(__file__).resolve().parents[1] / "data"))
-    ap.add_argument("--corpus", default=str(Path(__file__).resolve().parents[1] / "corpus"))
+    root = Path(__file__).resolve().parents[1]
+    corpus = next((p for p in (root / "gpuemu_corpus" / "data", root / "corpus") if p.is_dir()),
+                  root / "gpuemu_corpus" / "data")
+    ap.add_argument("--corpus", default=str(corpus))
     args = ap.parse_args()
 
     rows = _load_runs(Path(args.data_dir))

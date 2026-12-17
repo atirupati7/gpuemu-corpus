@@ -95,7 +95,10 @@ def fig_p2() -> Path:
             })
     # current tol from corpus
     cur = {}
-    for m in (ROOT / "corpus").glob("*/meta.json"):
+    corpus = ROOT / "gpuemu_corpus" / "data"
+    if not corpus.is_dir():
+        corpus = ROOT / "corpus"
+    for m in corpus.glob("*/meta.json"):
         d = json.loads(m.read_text())
         for dt, t in (d.get("tolerances") or {}).items():
             cur[(d["name"], dt)] = float(t)

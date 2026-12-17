@@ -33,7 +33,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _p1lib as lib  # noqa: E402
 
-DEFAULT_CORPUS = Path(__file__).resolve().parent.parent / "corpus"
+# The packaged corpus; a research checkout keeps the same files under corpus/.
+_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_CORPUS = next((_p for _p in (_ROOT / "gpuemu_corpus" / "data", _ROOT / "corpus") if _p.is_dir()),
+                      _ROOT / "gpuemu_corpus" / "data")
 BOUNDARY = [1, 3, 7]
 REGULAR = [128, 256, 512]
 
