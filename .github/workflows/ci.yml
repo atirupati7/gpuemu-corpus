@@ -36,3 +36,41 @@ jobs:
         run: uv sync --locked --extra dev --python ${{ matrix.python }}
       - name: Run CPU test suite
         run: uv run --locked --no-sync pytest -v
+
+  # Re-runs the CPU receipts in results/cpu-local and results/cpu-ptx from
+  # scratch and fails if any op's verdict or failed/total count differs.
+  reproduce-cpu:
+    name: reproduce CPU receipts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out gpuemu (PTX interpreter) at the receipt's commit
+        uses: actions/checkout@v4
+        with:
+          repository: skelf-labs/gpuemu
+          ref: a1b1cce1132c81c3a9d8933af6f47da88f20b6ee  # results/cpu-ptx/run.json
+          path: _gpuemu
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - name: Build ptx_run
+        working-directory: _gpuemu
+        run: cargo build --release --locked -p gpuemu-ptx --example ptx_run
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies (locked, with triton)
+        run: uv sync --locked --extra ptx --python 3.12
+      - name: Reproduce results/cpu-local
+        run: |
+          uv run --no-sync python drivers/p1_llm_kernels.py --run-id cpu-local \
+            --out "$RUNNER_TEMP/cpu-local" --corpus gpuemu_corpus/data --oracle local \
+            --iters 30 --seed 0 --kernels softmax,softmax_llm_buggy,layernorm,matmul
+          uv run --no-sync python scripts/check_receipts.py "$RUNNER_TEMP/cpu-local" results/cpu-local
+      - name: Reproduce results/cpu-ptx
+        env:
+          GPUEMU_PTX_RUN: ${{ github.workspace }}/_gpuemu/target/release/examples/ptx_run
+          TRITON_DEFAULT_FP_FUSION: "1"
+        run: |
+          uv run --no-sync python drivers/p1_llm_kernels.py --run-id cpu-ptx \
+            --out "$RUNNER_TEMP/cpu-ptx" --corpus gpuemu_corpus/data --oracle ptx \
+            --iters 30 --seed 0 --dtypes float32
+          uv run --no-sync python scripts/check_receipts.py "$RUNNER_TEMP/cpu-ptx" results/cpu-ptx
