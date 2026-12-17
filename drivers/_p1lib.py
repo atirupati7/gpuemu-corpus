@@ -25,7 +25,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 import numpy as np
 
@@ -125,7 +125,10 @@ def error_stats(o: np.ndarray, r: np.ndarray, dtype: np.dtype, tol: float) -> di
     rel = np.abs(of[nz] - rf[nz]) / np.abs(rf[nz]) if np.any(nz) else np.array([0.0])
     ulp = _ulp(o, r, dtype).ravel()
     finite_abs = abs_err[np.isfinite(abs_err)]
-    pct = lambda p: float(np.percentile(finite_abs, p)) if finite_abs.size else 0.0
+
+    def pct(p):
+        return float(np.percentile(finite_abs, p)) if finite_abs.size else 0.0
+
     return {
         "count": int(abs_err.size),
         "num_exceeding": int(np.sum(abs_err > tol)),

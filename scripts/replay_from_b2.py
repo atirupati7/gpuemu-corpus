@@ -19,7 +19,6 @@ from __future__ import annotations
 import argparse
 import base64
 import json
-import os
 import sys
 import tempfile
 from pathlib import Path
@@ -66,19 +65,29 @@ def _parse_snapshot(blob: bytes, expected_names: list) -> dict:
                 "uint8": "uint8", "uint16": "uint16", "uint32": "uint32",
                 "uint64": "uint64", "bool": "bool_"}
     o = 0
-    (count,) = np.frombuffer(blob[o:o+2], dtype="<u2"); o += 2
+    (count,) = np.frombuffer(blob[o:o+2], dtype="<u2")
+    o += 2
     out = {}
     for _ in range(int(count)):
-        (nlen,) = np.frombuffer(blob[o:o+2], dtype="<u2"); o += 2
-        name = blob[o:o+nlen].decode("utf-8"); o += nlen
-        (slen,) = np.frombuffer(blob[o:o+2], dtype="<u2"); o += 2
-        shape = np.frombuffer(blob[o:o+4*slen], dtype="<u4").tolist(); o += 4*slen
-        (tlen,) = np.frombuffer(blob[o:o+2], dtype="<u2"); o += 2
-        _strides = np.frombuffer(blob[o:o+4*tlen], dtype="<u4").tolist(); o += 4*tlen
-        dtype_idx = blob[o]; o += 1
+        (nlen,) = np.frombuffer(blob[o:o+2], dtype="<u2")
+        o += 2
+        name = blob[o:o+nlen].decode("utf-8")
+        o += nlen
+        (slen,) = np.frombuffer(blob[o:o+2], dtype="<u2")
+        o += 2
+        shape = np.frombuffer(blob[o:o+4*slen], dtype="<u4").tolist()
+        o += 4*slen
+        (tlen,) = np.frombuffer(blob[o:o+2], dtype="<u2")
+        o += 2
+        _strides = np.frombuffer(blob[o:o+4*tlen], dtype="<u4").tolist()
+        o += 4*tlen
+        dtype_idx = blob[o]
+        o += 1
         dtype_name = DTYPES[dtype_idx] if dtype_idx < len(DTYPES) else "float32"
-        (dlen,) = np.frombuffer(blob[o:o+4], dtype="<u4"); o += 4
-        data = np.frombuffer(blob[o:o+int(dlen)], dtype=NP_DTYPE[dtype_name]); o += int(dlen)
+        (dlen,) = np.frombuffer(blob[o:o+4], dtype="<u4")
+        o += 4
+        data = np.frombuffer(blob[o:o+int(dlen)], dtype=NP_DTYPE[dtype_name])
+        o += int(dlen)
         arr = data.reshape(tuple(shape)) if shape else data.reshape(())
         out[name] = arr.copy()
     if expected_names:
@@ -109,7 +118,7 @@ def main() -> int:
         if not rj.exists():
             print(f"no results.jsonl under {args.run_id}", file=sys.stderr)
             return 3
-        rows = [json.loads(l) for l in rj.read_text().splitlines() if l.strip()]
+        rows = [json.loads(line) for line in rj.read_text().splitlines() if line.strip()]
 
     failures = [r for r in rows if not r.get("passed")
                 and (r.get("repro_info") or {}).get("input_snapshot")]

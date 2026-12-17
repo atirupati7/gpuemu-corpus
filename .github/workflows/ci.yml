@@ -9,6 +9,15 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      # Rules and exclusions live in pyproject.toml ([tool.ruff]).
+      - name: ruff check
+        run: uvx ruff@0.17.7 check .
+
   test:
     name: tests (Python ${{ matrix.python }})
     runs-on: ubuntu-latest

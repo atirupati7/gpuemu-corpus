@@ -36,12 +36,12 @@ def _load_rows(run_id: str) -> list[dict]:
     p = DATA / run_id / "results.jsonl"
     if not p.exists():
         raise FileNotFoundError(p)
-    return [json.loads(l) for l in p.read_text().splitlines() if l.strip()]
+    return [json.loads(line) for line in p.read_text().splitlines() if line.strip()]
 
 
 def fig_p1(run_id: str) -> Path:
     """Bar chart: fail-rate per kernel. Controls green, illusions red."""
-    rows = _load_rows(run_id)
+    _load_rows(run_id)  # fail early if results.jsonl is missing
     summary = json.loads((DATA / run_id / "summary.json").read_text())
     kernels = sorted(summary["kernels"], key=lambda k: k["kernel"])
     names = [k["kernel"] for k in kernels]
@@ -63,7 +63,7 @@ def fig_p1(run_id: str) -> Path:
     ax.legend(handles=[
         Patch(facecolor="tab:green", edgecolor="black", label="control (correct kernel)"),
         Patch(facecolor="tab:red", edgecolor="black",
-              label=f"correctness illusion (benchmark=pass, gpuemu=fail)")
+              label="correctness illusion (benchmark=pass, gpuemu=fail)")
     ], loc="lower right", fontsize=9)
     fig.tight_layout()
     out = FIG / "p1_verdicts.pdf"
@@ -120,7 +120,7 @@ def fig_p2() -> Path:
 
     fig, ax = plt.subplots(figsize=(9.5, 5.5))
     y = np.arange(len(pairs))
-    bars = ax.barh(y, ratios, color="tab:blue", edgecolor="black", linewidth=0.4)
+    ax.barh(y, ratios, color="tab:blue", edgecolor="black", linewidth=0.4)
     ax.set_xscale("log")
     ax.set_yticks(y)
     ax.set_yticklabels(pairs, fontsize=8)
@@ -193,7 +193,8 @@ def fig_p4(run_id: str) -> Path:
         correct = n[:-len("_buggy")]
         if correct not in by_name:
             continue
-        c = first(by_name[correct]); b = first(by_name[n])
+        c = first(by_name[correct])
+        b = first(by_name[n])
         if c is None or b is None:
             continue
         di = b[0] - c[0]

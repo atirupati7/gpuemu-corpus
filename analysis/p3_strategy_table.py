@@ -20,7 +20,7 @@ from pathlib import Path
 
 
 def _load(run_dir: Path) -> tuple[list, dict]:
-    rows = [json.loads(l) for l in (run_dir / "results.jsonl").read_text().splitlines() if l.strip()]
+    rows = [json.loads(line) for line in (run_dir / "results.jsonl").read_text().splitlines() if line.strip()]
     summary = json.loads((run_dir / "summary.json").read_text())
     return rows, summary
 
@@ -70,7 +70,8 @@ def main() -> int:
     print("## Bug recall — strategy vs LLM-style buggy kernel\n")
     header = "| strategy | " + " | ".join(buggy) + " | overall |"
     sep = "|---|" + "|".join("---:" for _ in buggy) + "|---:|"
-    print(header); print(sep)
+    print(header)
+    print(sep)
     for s in strategies:
         row_fail = sum(pair[(s, k)]["fail"] for k in buggy)
         row_total = sum(pair[(s, k)]["total"] for k in buggy)
@@ -81,7 +82,8 @@ def main() -> int:
     print("\n## Time-to-first-failure (s) — lower = faster bug detection\n")
     header = "| strategy | " + " | ".join(buggy) + " |"
     sep = "|---|" + "|".join("---:" for _ in buggy) + "|"
-    print(header); print(sep)
+    print(header)
+    print(sep)
     for s in strategies:
         print(f"| {s} | " + " | ".join(ttff_cell(s, k) for k in buggy) + " |")
 
@@ -89,7 +91,8 @@ def main() -> int:
     print("\n## False positives on correct kernels (should be 0/total across the board)\n")
     header = "| strategy | " + " | ".join(correct) + " |"
     sep = "|---|" + "|".join("---:" for _ in correct) + "|"
-    print(header); print(sep)
+    print(header)
+    print(sep)
     for s in strategies:
         print(f"| {s} | " + " | ".join(cell(s, k) for k in correct) + " |")
 

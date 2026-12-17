@@ -111,7 +111,7 @@ def main() -> int:
         return _pct(pass_xs, 0.95) * SAFETY
 
     # Table 1: calibrated tolerance per (correct kernel, dtype).
-    print(f"# P2 tolerance calibration\n")
+    print("# P2 tolerance calibration\n")
     print(f"_Sourced from {len(rows)} rows across "
           f"{len(list(Path(args.data_dir).glob('run-*/results.jsonl')))} runs._\n")
     print("## Calibrated atol per (correct kernel, dtype)\n")

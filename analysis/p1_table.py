@@ -18,7 +18,7 @@ from pathlib import Path
 
 def load(path: Path) -> list:
     with path.open() as f:
-        return [json.loads(l) for l in f if l.strip()]
+        return [json.loads(line) for line in f if line.strip()]
 
 
 def build_table(records: list) -> dict:

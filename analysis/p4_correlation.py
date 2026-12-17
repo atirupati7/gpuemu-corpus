@@ -22,7 +22,7 @@ from pathlib import Path
 
 def _load(run_dir: Path) -> list:
     with (run_dir / "results.jsonl").open() as f:
-        return [json.loads(l) for l in f if l.strip()]
+        return [json.loads(line) for line in f if line.strip()]
 
 
 def _summary(rec: dict) -> dict:
