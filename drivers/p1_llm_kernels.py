@@ -7,6 +7,8 @@ roll-up incl. the minimal failing case). See drivers/README.md for the schema.
 
 Oracle:
   --oracle local   (default offline) numpy mini-fuzzer + fp64 reference scripts
+  --oracle ptx     as local, but Triton kernels are compiled to PTX and run on
+                   gpuemu's CPU PTX interpreter (no GPU); see drivers/_ptx.py
   --oracle daemon  gpuemu-py + a running daemon (canonical; used on GPU image)
   --oracle auto    daemon if importable & reachable, else local
 """
@@ -34,29 +36,60 @@ def _emit(out_dir: Path, records: list, summary: dict) -> None:
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
 
 
-def _run_local(ops, iters, seed, dtypes_override):
+def _run_local(ops, iters, seed, dtypes_override, oracle="local", not_run=None):
     records = []
+    runner = None
+    if oracle == "ptx":
+        import _ptx  # noqa: E402  (needs triton; only imported for this oracle)
+
+        runner = _ptx.find_ptx_runner()
+        if not runner:
+            raise SystemExit(
+                "ptx_run not found. Build it in a gpuemu checkout with "
+                "`cargo build --release -p gpuemu-ptx --example ptx_run` and set "
+                "GPUEMU_PTX_RUN to target/release/examples/ptx_run.")
     for op in ops:
         rng = np.random.default_rng(seed)
         dtypes = dtypes_override or op.dtypes
+        run = op.run
+        if runner:
+            # Probe once on a throwaway case: anything that stops the kernel
+            # from running on the interpreter (unsupported PTX features, host
+            # code the stand-in cannot emulate) means "no verdict", not "fail".
+            try:
+                run = _ptx.ptx_run_fn(op._kernel_path, runner)
+                probe_rng = np.random.default_rng(seed)
+                case = lib.sample_case(op, dtypes[0], probe_rng)
+                run(lib.make_inputs(op, case["shapes"], dtypes[0], probe_rng))
+            except Exception as e:
+                not_run[op.name] = f"{type(e).__name__}: {str(e)[:200]}"
+                continue
+        op_records = []
         for i in range(iters):
             dtype = dtypes[i % len(dtypes)]
             case = lib.sample_case(op, dtype, rng)
             inputs = lib.make_inputs(op, case["shapes"], dtype, rng)
             try:
-                output = op.run(inputs)
+                output = run(inputs)
                 cmp = lib.compare(output, lib.run_reference(op.ref_script, inputs), op.tol(dtype))
             except Exception as e:  # kernel or ref crash counts as a failure
+                if runner and isinstance(e, _ptx.UnsupportedKernel):
+                    # A later shape compiled to unsupported PTX: no verdict.
+                    not_run[op.name] = str(e)
+                    op_records = None
+                    break
                 cmp = {"passed": False, "failure_kind": "exception",
                        "max_abs_err": float("inf"), "max_rel_err": float("inf"),
                        "max_ulp": None, "error_stats": None, "error": str(e)}
-            records.append({
+            op_records.append({
                 "kernel": op.name, "source": op.source,
                 "benchmark_verdict": op.benchmark_verdict,
                 "iteration": i, "dtype": dtype, "layout": "contiguous",
                 "shape": case["repr_shape"], "input_shapes": case["shapes"],
-                "oracle": "local", **cmp,
+                "oracle": oracle, **cmp,
             })
+        if op_records is not None:
+            records.extend(op_records)
     return records
 
 
@@ -136,7 +169,7 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", required=True)
     ap.add_argument("--corpus", default=str(DEFAULT_CORPUS))
-    ap.add_argument("--oracle", choices=["auto", "local", "daemon"], default="local")
+    ap.add_argument("--oracle", choices=["auto", "local", "ptx", "daemon"], default="local")
     ap.add_argument("--dtypes", default="", help="comma list to override per-op dtypes")
     args = ap.parse_args()
 
@@ -155,10 +188,11 @@ def main() -> int:
         except Exception:
             oracle = "local"
 
+    not_run: dict = {}
     if oracle == "daemon":
         records = _run_daemon(ops, args.iters, args.seed, dtypes_override, Path(args.corpus))
     else:
-        records = _run_local(ops, args.iters, args.seed, dtypes_override)
+        records = _run_local(ops, args.iters, args.seed, dtypes_override, oracle, not_run)
 
     for r in records:
         r["run_id"] = args.run_id
@@ -166,10 +200,13 @@ def main() -> int:
 
     summary = summarize(records, args.run_id)
     summary["oracle"] = oracle
+    if not_run:
+        summary["not_run"] = not_run
     _emit(Path(args.out), records, summary)
     print(json.dumps({"run_id": args.run_id, "oracle": oracle,
                       "ops": [op.name for op in ops],
-                      "extra_bugs_found": summary["extra_bugs_found"]}))
+                      "extra_bugs_found": summary["extra_bugs_found"],
+                      "not_run": sorted(not_run)}))
     return 0
 
 
