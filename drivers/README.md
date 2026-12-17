@@ -5,12 +5,16 @@ A driver runs on the compute host (local or vast.ai) and writes `results.jsonl`
 into the object store under the run id.
 
 Common CLI contract (all drivers accept these):
-`--run-id --paper --iters --kernels --seed --out`
+`--run-id --paper --iters --kernels --seed --out`. The full contract (every flag
+and default, environment variables, exit codes, output schemas and the
+`meta.json` format) is in [docs/CONTRACT.md](../docs/CONTRACT.md).
 
 | Driver | Purpose |
 |--------|---------|
 | `smoke.py` | No-GPU lifecycle check; emits synthetic results in the real schema. |
 | `p1_llm_kernels.py` | Fuzz the corpus and contrast gpuemu's verdict with each kernel's benchmark verdict; record failure category + minimal failing case. |
+| `p3_strategies.py` | Run the 7 input-generation strategies through a gpuemu daemon (P3). |
+| `p4_artifacts.py` | Capture PTX/SASS metrics and CUDA-event timings per correct/buggy pair (P4; needs a CUDA GPU). |
 
 Helpers (not drivers): `_p1lib.py` (corpus loading, oracles, compare/error-stats),
 `_ptx.py` (the CPU PTX oracle),
