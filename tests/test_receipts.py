@@ -59,6 +59,24 @@ def test_paper_tables_are_consistent():
         assert round(recall, 1) == float(p2["buggy_recall_pct"][col])
 
 
+
+def test_paper_p4_tables_are_consistent():
+    """P4: Table 2 (RTX 3060) matches Table 4's RTX 3060 column; static deltas
+    split structural from semantic bugs; only the 7 Table 2 pairs are within 5%."""
+    t2 = {r["pair"]: r for r in _rows(RESULTS / "paper" / "p4_paired_diffs_table2.csv")}
+    t3 = {r["pair"]: r for r in _rows(RESULTS / "paper" / "p4_static_deltas_table3.csv")}
+    t4 = {r["pair"]: r for r in _rows(RESULTS / "paper" / "p4_cross_gpu_perf_table4.csv")}
+    assert set(t2) <= set(t3) == set(t4)
+    for pair, r in t2.items():
+        assert float(r["delta_perf_pct"]) == float(t4[pair]["rtx_3060_pct"]), pair
+        assert (r["delta_regs"], r["delta_instrs"]) == (t3[pair]["delta_regs"], t3[pair]["delta_instrs"])
+        assert abs(float(r["delta_perf_pct"])) <= 5.0, pair
+    for r in t3.values():
+        static_zero = r["delta_regs"] == "0" and r["delta_instrs"] == "0"
+        assert static_zero == (r["bug_class"] == "semantic"), r["pair"]
+    p3 = _rows(RESULTS / "paper" / "p3_shape_dependent_table3.csv")
+    assert {r["op"] for r in p3} <= BUGGY
+
 @pytest.mark.parametrize("run", ["cpu-local", "cpu-ptx"])
 def test_cpu_receipt_is_complete(run):
     d = RESULTS / run
