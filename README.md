@@ -1,5 +1,8 @@
 # gpuemu-corpus
 
+[![CI](https://github.com/skelf-labs/gpuemu-corpus/actions/workflows/ci.yml/badge.svg)](https://github.com/skelf-labs/gpuemu-corpus/actions/workflows/ci.yml)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
+
 Test any GPU-kernel correctness check against 10 seeded LLM-style kernel bugs and 16
 correct controls, and regenerate the tables behind the four gpuemu papers.
 
@@ -201,6 +204,14 @@ Each op ships:
 - `meta.json` — name, source, benchmark verdict, input names, reference path, kernel path, dtypes, per-op tolerances, and `op_schema` for the fuzzer's shape generator.
 - `ref_fp64.py` — the high-precision fp64 reference. There is one per op family; each `meta.json` names the reference it uses.
 - `kernel.py` — the kernel under test.
+
+## Releasing
+
+1. Record changes under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md).
+2. To release, rename that section to `## [X.Y.Z] - YYYY-MM-DD` (matching `version` in `pyproject.toml`) and merge it.
+3. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+
+The release workflow publishes a GitHub Release with that changelog section as its notes, and fails if the section is missing.
 
 ## License
 
