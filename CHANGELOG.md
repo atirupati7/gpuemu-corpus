@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `scripts/check_receipts.py` exits 2 with a clear message on bad arguments or a missing summary.json, keeping 1 for real mismatches (#11).
+
 ## [0.1.0] - 2026-12-23
 
 First tagged release.

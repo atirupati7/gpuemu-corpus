@@ -68,7 +68,8 @@ and gpuemu fails) and, for `--oracle ptx`, `not_run` (op → reason).
 `analysis/p3_strategy_table.py <run-id>` and `analysis/p4_correlation.py <run-id>` read
 `data/<run-id>/` (override with `--data-dir`). `analysis/p2_calibrate.py` reads every run
 under `data/` and the corpus tolerances (`--corpus`). `scripts/check_receipts.py <fresh>
-<committed>` exits 0 when per-op verdicts, counts and `not_run` match, 1 otherwise.
+<committed>` exits 0 when per-op verdicts, counts and `not_run` match, 1 when they
+differ, and 2 for bad arguments or a missing `summary.json` in either directory.
 
 ## Corpus format
 
