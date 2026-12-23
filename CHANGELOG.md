@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- P2 calibration maps all 10 buggy variants to their controls; matmul, attention and flash-attention buggy ops were previously treated as controls (#10).
+
 ### Added
 
 - The 26-op GPU-kernel corpus (16 correct controls and 10 LLM-style buggy

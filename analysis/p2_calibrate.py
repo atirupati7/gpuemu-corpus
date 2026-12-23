@@ -13,9 +13,8 @@ Aggregates ErrorStats from accumulated P1 runs and reports:
   3. Headline flips: total false-positive recovery (correct kernels that
      previously failed and now pass) and recall preserved on buggy kernels.
 
-The buggy-to-correct map is hard-coded by naming convention for now (the
-corpus is small); future versions can read a `calibrate_against` field
-from each kernel's meta.json.
+The buggy-to-correct map is derived from corpus names, with an explicit
+override for softmax_llm_buggy. Every buggy variant must have a control.
 
 Usage: python3 analysis/p2_calibrate.py [--data-dir ../data] [--corpus gpuemu_corpus/data]
 """
@@ -30,16 +29,17 @@ from pathlib import Path
 
 SAFETY = 1.5  # multiplier on p95 to leave headroom against worst-case rounding
 
-# Buggy kernel -> correct kernel whose passing distribution we calibrate from.
-BUGGY_TO_CORRECT = {
-    "softmax_llm_buggy": "softmax_triton",     # GPU control for the family
-    "softmax_triton_buggy": "softmax_triton",
-    "gelu_triton_buggy": "gelu_triton",
-    "silu_triton_buggy": "silu_triton",
-    "rmsnorm_triton_buggy": "rmsnorm_triton",
-    "leaky_relu_triton_buggy": "leaky_relu_triton",
-    "l2norm_triton_buggy": "l2norm_triton",
-}
+def _buggy_to_correct(corpus: Path) -> dict[str, str]:
+    names = {json.loads(meta.read_text())["name"] for meta in corpus.glob("*/meta.json")}
+    mapping = {}
+    for name in sorted(names):
+        if not name.endswith("_buggy"):
+            continue
+        control = "softmax_triton" if name == "softmax_llm_buggy" else name.removesuffix("_buggy")
+        if control not in names or control.endswith("_buggy"):
+            raise ValueError(f"Buggy kernel {name!r} has no control {control!r} in {corpus}")
+        mapping[name] = control
+    return mapping
 
 
 def _pct(xs: list[float], p: float) -> float:
@@ -97,16 +97,17 @@ def main() -> int:
         print("no rows with error_stats found under data/")
         return 2
     tols_now = _corpus_tols(Path(args.corpus))
+    buggy_to_correct = _buggy_to_correct(Path(args.corpus))
 
     by_kd: dict[tuple[str, str], list[dict]] = defaultdict(list)
     for r in rows:
         by_kd[(r["kernel"], r["dtype"])].append(r)
 
-    correct_kernels = {k for k, _ in by_kd if k not in BUGGY_TO_CORRECT}
+    correct_kernels = {k for k, _ in by_kd if k not in buggy_to_correct}
 
     def calibrate_for(name: str, dt: str) -> float:
         """p95 max_abs over the *correct* counterpart's passing cases × SAFETY."""
-        src_name = BUGGY_TO_CORRECT.get(name, name)
+        src_name = buggy_to_correct.get(name, name)
         rs = by_kd.get((src_name, dt), [])
         pass_xs = [r["max_abs"] for r in rs if r["passed"]]
         if not pass_xs:
@@ -143,7 +144,7 @@ def main() -> int:
     total_flagged_cal = 0
     total_buggy_rows = 0
     for (k, dt) in sorted(by_kd):
-        if k not in BUGGY_TO_CORRECT:
+        if k not in buggy_to_correct:
             continue
         rs = by_kd[(k, dt)]
         tol = tols_now.get((k, dt))
