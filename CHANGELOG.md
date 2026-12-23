@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-23
+
+First tagged release.
+
 ### Added
 
 - The 26-op GPU-kernel corpus (16 correct controls and 10 LLM-style buggy
@@ -21,4 +25,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A CPU-only test suite, `uv.lock`-pinned dependencies, `CITATION.cff` and
   `SECURITY.md`.
 
-[Unreleased]: https://github.com/skelf-labs/gpuemu-corpus/commits/main
+[Unreleased]: https://github.com/skelf-labs/gpuemu-corpus/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/skelf-labs/gpuemu-corpus/releases/tag/v0.1.0
