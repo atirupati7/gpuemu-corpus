@@ -1,6 +1,7 @@
 # gpuemu-corpus
 
 [![CI](https://github.com/skelf-labs/gpuemu-corpus/actions/workflows/ci.yml/badge.svg)](https://github.com/skelf-labs/gpuemu-corpus/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/skelf-labs/gpuemu-corpus)](https://github.com/skelf-labs/gpuemu-corpus/releases/latest)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
 
 Test any GPU-kernel correctness check against 10 seeded LLM-style kernel bugs and 16
