@@ -7,12 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-24
+
 ### Fixed
 
-- `scripts/check_receipts.py` exits 2 with a clear message on bad arguments or a missing summary.json, keeping 1 for real mismatches (#11).
-- Drivers exit with code 2 when a `--kernels` name matches no op, instead of silently skipping it (#17)
-- `analysis/p2_calibrate.py` reads every run under `data/`, not only directories named `run-*` (#9).
-- P2 calibration maps all 10 buggy variants to their controls; matmul, attention and flash-attention buggy ops were previously treated as controls (#10).
+- `scripts/check_receipts.py` exits 2 with a clear message on bad arguments or a missing
+  `summary.json`, keeping 1 for real mismatches (#11; [#34](https://github.com/skelf-labs/gpuemu-corpus/pull/34), thanks @atirupati7).
+- Drivers exit with code 2 when a `--kernels` name matches no op, instead of silently
+  skipping it (#17; [#35](https://github.com/skelf-labs/gpuemu-corpus/pull/35), thanks @gravion-ux).
+- `analysis/p2_calibrate.py` reads every run under `data/`, not only directories named
+  `run-*` (#9; [#13](https://github.com/skelf-labs/gpuemu-corpus/pull/13), thanks @atirupati7).
+- P2 calibration maps all 10 buggy variants to their controls; matmul, attention and
+  flash-attention buggy ops were previously treated as controls
+  (#10; [#14](https://github.com/skelf-labs/gpuemu-corpus/pull/14), thanks @atirupati7).
+
+### Changed
+
+- CI actions updated (#7).
 
 ## [0.1.0] - 2026-12-23
 
@@ -32,5 +43,6 @@ First tagged release.
 - A CPU-only test suite, `uv.lock`-pinned dependencies, `CITATION.cff` and
   `SECURITY.md`.
 
-[Unreleased]: https://github.com/skelf-labs/gpuemu-corpus/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/skelf-labs/gpuemu-corpus/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/skelf-labs/gpuemu-corpus/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/skelf-labs/gpuemu-corpus/releases/tag/v0.1.0

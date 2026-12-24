@@ -32,7 +32,7 @@ import json
 from pathlib import Path
 from typing import Optional
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 _HERE = Path(__file__).resolve().parent
 _DATA = _HERE / "data"
