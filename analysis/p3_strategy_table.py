@@ -15,8 +15,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from collections import defaultdict
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _stats import cluster_bootstrap, interval_text, wilson  # noqa: E402
 
 
 def _load(run_dir: Path) -> tuple[list, dict]:
@@ -29,6 +33,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("run_id")
     ap.add_argument("--data-dir", default=str(Path(__file__).resolve().parents[1] / "data"))
+    ap.add_argument("--ci", action="store_true", help="show 95% confidence intervals")
     args = ap.parse_args()
 
     rows, summary = _load(Path(args.data_dir) / args.run_id)
@@ -54,7 +59,8 @@ def main() -> int:
         if v["total"] == 0:
             return "—"
         pct = v["fail"] / v["total"] * 100.0
-        return f"{v['fail']}/{v['total']} ({pct:.0f}%)"
+        value = f"{v['fail']}/{v['total']} ({pct:.0f}%)"
+        return value + f"; {interval_text(wilson(v['fail'], v['total']))}" if args.ci else value
 
     def ttff_cell(s, k):
         v = pair[(s, k)]
@@ -76,6 +82,9 @@ def main() -> int:
         row_fail = sum(pair[(s, k)]["fail"] for k in buggy)
         row_total = sum(pair[(s, k)]["total"] for k in buggy)
         overall = f"{row_fail}/{row_total} ({row_fail/row_total*100:.0f}%)" if row_total else "—"
+        if args.ci:
+            overall += "; " + interval_text(cluster_bootstrap(
+                (pair[(s, k)]["fail"], pair[(s, k)]["total"]) for k in buggy))
         print(f"| {s} | " + " | ".join(cell(s, k) for k in buggy) + f" | {overall} |")
 
     # --- Table 2: time-to-first-failure on buggy kernels ---
@@ -89,12 +98,18 @@ def main() -> int:
 
     # --- Table 3: false-positive surface on correct kernels ---
     print("\n## False positives on correct kernels (should be 0/total across the board)\n")
-    header = "| strategy | " + " | ".join(correct) + " |"
-    sep = "|---|" + "|".join("---:" for _ in correct) + "|"
+    header = "| strategy | " + " | ".join(correct) + (" | overall (95% CI) |" if args.ci else " |")
+    sep = "|---|" + "|".join("---:" for _ in correct) + ("|---:|" if args.ci else "|")
     print(header)
     print(sep)
     for s in strategies:
-        print(f"| {s} | " + " | ".join(cell(s, k) for k in correct) + " |")
+        overall = ""
+        if args.ci:
+            failed = sum(pair[(s, k)]["fail"] for k in correct)
+            total = sum(pair[(s, k)]["total"] for k in correct)
+            overall = f" | {failed}/{total}; " + interval_text(cluster_bootstrap(
+                (pair[(s, k)]["fail"], pair[(s, k)]["total"]) for k in correct))
+        print(f"| {s} | " + " | ".join(cell(s, k) for k in correct) + overall + " |")
 
     return 0
 

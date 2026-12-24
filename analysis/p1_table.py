@@ -12,8 +12,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from collections import Counter
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _stats import interval_text, wilson  # noqa: E402
 
 
 def load(path: Path) -> list:
@@ -36,9 +40,12 @@ def build_table(records: list) -> dict:
     return kernels
 
 
-def render(kernels: dict) -> str:
+def render(kernels: dict, *, ci: bool = False) -> str:
     rows = ["| kernel | source | bench | gpuemu | fail/total | failure kinds | illusion |",
             "|---|---|---|---|---|---|---|"]
+    if ci:
+        rows[0] += " fail rate (95% CI) |"
+        rows[1] += "---|"
     illusions = 0
     for name, k in sorted(kernels.items()):
         gp = "fail" if k["failed"] else "pass"
@@ -49,6 +56,9 @@ def render(kernels: dict) -> str:
             f"| {name} | {k['source']} | {k['benchmark_verdict']} | {gp} | "
             f"{k['failed']}/{k['total']} | {kinds} | {'YES' if illusion else ''} |"
         )
+        if ci:
+            rate = f"{100 * k['failed'] / k['total']:.1f}%" if k["total"] else "—"
+            rows[-1] += f" {rate} ({interval_text(wilson(k['failed'], k['total']))}) |"
     rows.append("")
     rows.append(f"**Correctness illusions (benchmark=pass, gpuemu=fail): "
                 f"{illusions}/{len(kernels)} kernels.**")
@@ -59,11 +69,12 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("run_id")
     ap.add_argument("--data-dir", default=str(Path(__file__).resolve().parents[1] / "data"))
+    ap.add_argument("--ci", action="store_true", help="show 95% confidence intervals")
     args = ap.parse_args()
     path = Path(args.data_dir) / args.run_id / "results.jsonl"
     if not path.exists():
         raise SystemExit(f"no results at {path}")
-    print(render(build_table(load(path))))
+    print(render(build_table(load(path)), ci=args.ci))
     return 0
 
 

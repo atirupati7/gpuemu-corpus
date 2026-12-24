@@ -92,3 +92,53 @@ reference scripts are shared per family (`meta.json` names the one it uses).
 
 Python API (`import gpuemu_corpus`): `corpus_dir()`, `list_ops()`, `meta(name)`,
 `write_gpuemu_toml(path)` and `register_all(client)`.
+
+## Analysis confidence intervals
+
+`analysis/p1_table.py`, `analysis/p2_calibrate.py` and
+`analysis/p3_strategy_table.py` accept `--ci` to append 95% confidence intervals.
+Without it their output is unchanged, including the committed `p1_table.md`
+receipts. The scripts only read inputs and print tables; no receipts are rewritten.
+For example, from the repository root:
+
+```sh
+python analysis/p1_table.py cpu-local --data-dir results --ci
+python analysis/p2_calibrate.py --data-dir results --ci
+python analysis/p3_strategy_table.py RUN_ID --data-dir data --ci
+```
+
+- Per-op failure, recall and control false-positive cells use two-sided Wilson
+  score intervals (normal quantile 1.959963984540054). P1 pools each kernel's
+  rows; P2 shows separate kernel/dtype cells; P3 shows strategy/kernel cells.
+  Wilson uses a binomial working model: correlated cases within an op can make
+  these intervals optimistic, so they are descriptive, not evidence of
+  independent trials. Empty cells have no interval.
+- Aggregate recall and control FP use a percentile cluster bootstrap: sample the
+  observed ops with replacement, retaining all cases within each sampled op,
+  then recompute `sum(flagged) / sum(total)`. This is a case-weighted pooled
+  rate, not an equally weighted mean of op rates. Dtypes and runs for the same
+  kernel remain in one cluster in P2; each strategy is bootstrapped separately
+  in P3. Ops are identified by kernel name, as in the existing tables.
+  Missing/zero-case ops are excluded. The bootstrap uses NumPy's local
+  `default_rng(0)`, 10,000 resamples and the 2.5th/97.5th percentiles with linear
+  interpolation. It does not change global random state.
+- Between-op uncertainty is unavailable with fewer than two observed ops.
+  With few ops, bootstrap coverage can be poor; identical observed rates
+  (including all-zero FP) give a degenerate interval, not proof of zero risk.
+  The bootstrap assumes ops are independent representative clusters; related
+  kernels can violate this assumption. These are marginal intervals, with no
+  correction for comparing many kernels, strategies or tolerances.
+- P2 retains its existing row selection and threshold comparisons: exception
+  rows and rows without `error_stats.max_abs` are omitted; a missing
+  current or calibrated threshold flags no rows. Its intervals describe those
+  same counts, conditional on the fitted thresholds and available records.
+  The bootstrap does not refit calibration or account for fitting and evaluating
+  on the same controls. P3 retains the existing `buggy` name classification.
+  No intervals are assigned to time-to-first-failure or to differences between
+  strategies/tolerances. Held-out evaluation is still needed for generalization.
+
+With `--ci`, P2 also displays zero-FP controls (their Wilson upper bounds are
+informative) and prints aggregate current/calibrated recall and FP intervals;
+P3 adds an aggregate control-FP column. `analysis/_stats.py` provides the
+NumPy-only helpers, accepting nonnegative integer counts and returning `None`
+when an interval cannot be estimated.

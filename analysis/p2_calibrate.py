@@ -23,9 +23,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import math
 from collections import defaultdict
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _stats import cluster_bootstrap, interval_text, wilson  # noqa: E402
 
 SAFETY = 1.5  # multiplier on p95 to leave headroom against worst-case rounding
 RESULTS_GLOB = "*/results.jsonl"
@@ -91,6 +95,7 @@ def main() -> int:
     corpus = next((p for p in (root / "gpuemu_corpus" / "data", root / "corpus") if p.is_dir()),
                   root / "gpuemu_corpus" / "data")
     ap.add_argument("--corpus", default=str(corpus))
+    ap.add_argument("--ci", action="store_true", help="show 95% confidence intervals")
     args = ap.parse_args()
 
     rows = _load_runs(Path(args.data_dir))
@@ -141,6 +146,9 @@ def main() -> int:
     print("\n## Bug recall (fraction of buggy cases flagged), current vs calibrated\n")
     print("| buggy kernel | dtype | tol_now | recall_now | calibrated_tol | recall_calibrated |")
     print("|---|---|---:|---:|---:|---:|")
+    # Keep all dtypes/runs for each op in the same bootstrap cluster.
+    recall_clusters = defaultdict(lambda: [0, 0, 0])
+    fp_clusters = defaultdict(lambda: [0, 0, 0])
     total_flagged_now = 0
     total_flagged_cal = 0
     total_buggy_rows = 0
@@ -152,6 +160,9 @@ def main() -> int:
         proposed = calibrate_for(k, dt)
         n_now = sum(1 for r in rs if tol is not None and r["max_abs"] > tol)
         n_cal = sum(1 for r in rs if not math.isnan(proposed) and r["max_abs"] > proposed)
+        recall_clusters[k][0] += n_now
+        recall_clusters[k][1] += n_cal
+        recall_clusters[k][2] += len(rs)
         total_flagged_now += n_now
         total_flagged_cal += n_cal
         total_buggy_rows += len(rs)
@@ -159,6 +170,9 @@ def main() -> int:
             return f"{x:.2e}" if isinstance(x, float) and not math.isnan(x) else "—"
         rnow = f"{n_now}/{len(rs)} ({n_now/len(rs)*100:.0f}%)" if rs else "—"
         rcal = f"{n_cal}/{len(rs)} ({n_cal/len(rs)*100:.0f}%)" if rs else "—"
+        if args.ci:
+            rnow += "; " + interval_text(wilson(n_now, len(rs)))
+            rcal += "; " + interval_text(wilson(n_cal, len(rs)))
         print(f"| {k} | {dt} | {f(tol) if tol else '—'} | {rnow} | {f(proposed)} | {rcal} |")
 
     # Table 3: false-positive recovery on the correct controls.
@@ -175,14 +189,21 @@ def main() -> int:
         # "false positive" = the kernel is CORRECT yet a row was flagged.
         fp_now = sum(1 for r in rs if (tol is not None) and r["max_abs"] > tol)
         fp_cal = sum(1 for r in rs if (not math.isnan(proposed)) and r["max_abs"] > proposed)
+        fp_clusters[k][0] += fp_now
+        fp_clusters[k][1] += fp_cal
+        fp_clusters[k][2] += len(rs)
         recovered = max(0, fp_now - fp_cal)
         recovered_total += recovered
-        if fp_now == 0 and fp_cal == 0:
+        if fp_now == 0 and fp_cal == 0 and not args.ci:
             continue
         def f(x):
             return f"{x:.2e}" if isinstance(x, float) and not math.isnan(x) else "—"
-        print(f"| {k} | {dt} | {f(tol) if tol else '—'} | {fp_now} | "
-              f"{f(proposed)} | {fp_cal} | {recovered} |")
+        now_text, cal_text = str(fp_now), str(fp_cal)
+        if args.ci:
+            now_text += f"/{len(rs)}; " + interval_text(wilson(fp_now, len(rs)))
+            cal_text += f"/{len(rs)}; " + interval_text(wilson(fp_cal, len(rs)))
+        print(f"| {k} | {dt} | {f(tol) if tol else '—'} | {now_text} | "
+              f"{f(proposed)} | {cal_text} | {recovered} |")
 
     # Headline.
     print()
@@ -190,6 +211,14 @@ def main() -> int:
           f"recovers **{recovered_total}** false positives on correct kernels while "
           f"flagging **{total_flagged_cal} / {total_buggy_rows}** buggy cases "
           f"(vs {total_flagged_now} / {total_buggy_rows} under the current per-op tol).")
+    if args.ci:
+        print("\n## Aggregate rates (95% cluster bootstrap CI across ops)\n")
+        for label, clusters in (("Bug recall", recall_clusters), ("Control FP", fp_clusters)):
+            for index, setting in enumerate(("current", "calibrated")):
+                flagged = sum(v[index] for v in clusters.values())
+                total = sum(v[2] for v in clusters.values())
+                interval = cluster_bootstrap((v[index], v[2]) for v in clusters.values())
+                print(f"- {label}, {setting}: {flagged}/{total}; {interval_text(interval)}")
     return 0
 
 
