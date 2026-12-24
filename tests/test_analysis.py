@@ -1,5 +1,6 @@
 """Synthetic CPU-only regression coverage for analysis tables and their CIs."""
 
+import importlib.util
 import json
 import subprocess
 import sys
@@ -8,11 +9,23 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from analysis._stats import cluster_bootstrap, wilson
-from analysis.p1_table import build_table, load, render
-from analysis.summarize import load_results, summarize
-
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def load_analysis(name):
+    # Analysis scripts are standalone files, not part of the installed package.
+    spec = importlib.util.spec_from_file_location(name, ROOT / "analysis" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+stats = load_analysis("_stats")
+p1 = load_analysis("p1_table")
+summary = load_analysis("summarize")
+cluster_bootstrap, wilson = stats.cluster_bootstrap, stats.wilson
+build_table, load, render = p1.build_table, p1.load, p1.render
+load_results, summarize = summary.load_results, summary.summarize
 
 
 @pytest.mark.parametrize("successes,total,expected", [
