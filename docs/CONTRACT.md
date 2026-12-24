@@ -35,7 +35,7 @@ Oracles for `p1_llm_kernels.py`:
 
 `p4_artifacts.py` needs a CUDA GPU (it captures PTX/SASS and times kernels with CUDA events).
 
-Exit codes: 0 on success; 2 when no corpus op matches (and for bad arguments, from
+Exit codes: 0 on success; 2 when a `--kernels` name matches no corpus op, or no corpus op matches (and for bad arguments, from
 argparse). A kernel that fails validation is a result, not an error.
 
 ## Environment variables
@@ -68,7 +68,8 @@ and gpuemu fails) and, for `--oracle ptx`, `not_run` (op → reason).
 `analysis/p3_strategy_table.py <run-id>` and `analysis/p4_correlation.py <run-id>` read
 `data/<run-id>/` (override with `--data-dir`). `analysis/p2_calibrate.py` reads every run
 under `data/` and the corpus tolerances (`--corpus`). `scripts/check_receipts.py <fresh>
-<committed>` exits 0 when per-op verdicts, counts and `not_run` match, 1 otherwise.
+<committed>` exits 0 when per-op verdicts, counts and `not_run` match, 1 when they
+differ, and 2 for bad arguments or a missing `summary.json` in either directory.
 
 ## Corpus format
 
