@@ -71,7 +71,11 @@ def main() -> int:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     names = [k for k in args.kernels.split(",") if k] or None
-    ops = lib.load_corpus(Path(args.corpus), names)
+    try:
+        ops = lib.load_corpus(Path(args.corpus), names)
+    except lib.UnknownKernelError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     if not ops:
         print(f"no corpus ops under {args.corpus}", file=sys.stderr)
         return 2

@@ -28,6 +28,7 @@ from collections import defaultdict
 from pathlib import Path
 
 SAFETY = 1.5  # multiplier on p95 to leave headroom against worst-case rounding
+RESULTS_GLOB = "*/results.jsonl"
 
 def _buggy_to_correct(corpus: Path) -> dict[str, str]:
     names = {json.loads(meta.read_text())["name"] for meta in corpus.glob("*/meta.json")}
@@ -52,7 +53,7 @@ def _pct(xs: list[float], p: float) -> float:
 
 def _load_runs(data_dir: Path) -> list[dict]:
     rows: list[dict] = []
-    for results in sorted(data_dir.glob("run-*/results.jsonl")):
+    for results in sorted(data_dir.glob(RESULTS_GLOB)):
         for line in results.read_text().splitlines():
             line = line.strip()
             if not line:
@@ -117,7 +118,7 @@ def main() -> int:
     # Table 1: calibrated tolerance per (correct kernel, dtype).
     print("# P2 tolerance calibration\n")
     print(f"_Sourced from {len(rows)} rows across "
-          f"{len(list(Path(args.data_dir).glob('run-*/results.jsonl')))} runs._\n")
+          f"{len(list(Path(args.data_dir).glob(RESULTS_GLOB)))} runs._\n")
     print("## Calibrated atol per (correct kernel, dtype)\n")
     print("| kernel | dtype | n_pass | tol_now | p50_abs | p95_abs | proposed_tol | tightening |")
     print("|---|---|---:|---:|---:|---:|---:|---:|")

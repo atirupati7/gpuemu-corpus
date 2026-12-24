@@ -17,6 +17,7 @@ NaN/Inf, and the ErrorStats distribution).
 from __future__ import annotations
 
 import base64
+import difflib
 import importlib.util
 import json
 import os
@@ -63,14 +64,22 @@ class CorpusOp:
         return float(self.tolerances.get(dtype, 1e-5))
 
 
+class UnknownKernelError(ValueError):
+    """A requested --kernels name matches no op in the corpus."""
+
+
 def load_corpus(corpus_dir: Path, names: Optional[List[str]] = None) -> List[CorpusOp]:
-    ops = []
-    for meta_path in sorted(corpus_dir.glob("*/meta.json")):
-        meta = json.loads(meta_path.read_text())
-        if names and meta["name"] not in names:
-            continue
-        ops.append(CorpusOp(meta, corpus_dir))
-    return ops
+    metas = [json.loads(p.read_text()) for p in sorted(corpus_dir.glob("*/meta.json"))]
+    if names:
+        known = [m["name"] for m in metas]
+        unknown = [n for n in names if n not in known]
+        if unknown:
+            parts = []
+            for n in unknown:
+                close = difflib.get_close_matches(n, known, n=1)
+                parts.append(f"{n} (did you mean {close[0]}?)" if close else n)
+            raise UnknownKernelError(f"unknown kernel(s): {', '.join(parts)}")
+    return [CorpusOp(m, corpus_dir) for m in metas if not names or m["name"] in names]
 
 
 # --------------------------------------------------------------------------
